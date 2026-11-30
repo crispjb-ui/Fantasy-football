@@ -19,7 +19,8 @@ import urllib.parse
 import urllib.request
 import importlib.util
 
-ROOT = r"C:\Users\crisp\Documents\Fantasy-football"
+# Repo root, derived from this file's location (works on any machine; override with FF_ROOT).
+ROOT = os.environ.get("FF_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TMP = tempfile.mkdtemp()
 DR_DB = os.path.join(TMP, "room.db")
 CP_DB = os.path.join(TMP, "league.db")

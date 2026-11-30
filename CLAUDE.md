@@ -1,5 +1,64 @@
 # CLAUDE.md — Auction Copilot
 
+**New session? Read `docs/HANDOFF.md` first** — it carries everything from the
+previous account's work: people, decisions, season state, lessons. This file
+is the binding rulebook; the handoff is the narrative.
+
+## Standing rules (binding)
+
+1. **No dependencies.** Python stdlib + vanilla JS + SQLite only. Dev-only
+   tooling (`scripts/ui_smoke/`, `hype/`) may use npm; the app may not.
+2. **Branch:** work on `claude/draft-locations-history-uefb9d`. **Never push
+   to `claude/fantasy-football-draft-tool-xknzl5`** (stale, contradictory
+   data; Brett never authorized it). No `main` exists. No PRs unless asked.
+3. **Never commit** `data/*.db`, cookies, API keys, Brett's email or other
+   personal details. ESPN cookies live only in his local DB and are never
+   echoed to the UI or chat.
+4. **One film render in `hype/renders/`**, under 100 MB; add the new one and
+   `git rm` the old in the same commit. Previews for chat: `--scale=0.5
+   --crf=30`. Verify renders with `npx remotion still`, not ffmpeg.
+5. **Every change:** `python3 scripts/selftest.py` must pass (append new
+   checks before `srv.shutdown()`); UI changes also get a browser smoke run
+   from `scripts/ui_smoke/`. Commit with an imperative subject and a body
+   that says *why*; push the same turn.
+6. **The app only advises.** It never writes to ESPN. Keep it that way.
+7. **Brett's screenshot beats everything** — the app's data, projections,
+   and any web search. Read every number on it before answering.
+8. **Web-search summaries blend seasons.** Never report an injury, IR move
+   or transaction as current without a second signal (his screenshot, the
+   day of week, the opponent on his screen). Sports sites are blocked for
+   direct fetch from the sandbox; don't request them.
+9. **Injury status:** ESPN's tag gates ESPN's IR slot; Sleeper's is news.
+   The app stores both; don't conflate them in advice either.
+10. **Keeper math is price-only:** next year's cost = this year's price +
+    $15, max 2 keepers, max 1 per position. The 2026 auction prices are NOT
+    in the repo; say so rather than estimate. 2021–2025 prices are in
+    `app/draft_history.py`.
+11. **Lineup advice:** decision first, then reasoning with numbers — usage,
+    matchup, weather, game script, recent actuals. Projections tie-break.
+    Check the standings before characterizing his position.
+12. **Variance rule:** chase ceiling only as a real underdog. At ~50% take
+    expected value.
+13. **A one-line complaint from Brett about the app is a bug report.** Find
+    the cause in code before explaining the behavior away.
+14. **Windows/PowerShell** for every command you give him (`py run.py`).
+15. Address him as Brett. No email, no laptop paths, in anything you write.
+
+## Where things are (short map)
+
+- `docs/HANDOFF.md` narrative + decisions · `docs/ENVIRONMENT.md` hosts, env
+  var names, connectors · `docs/SCHEDULED_TASKS.md` (none for this repo)
+- `GUIDE.md` user guide (§5 = weekly in-season routine) · `DRAFT_NIGHT.md`
+  draft-night runbook · `STRATEGY_2026.md` what wins this league
+- `app/` server, valuation, recommendations, ESPN sync, data sources (see
+  Architecture below) · `web/js/app.js` the whole UI
+- `scripts/selftest.py` the test suite · `scripts/ui_smoke/` browser checks
+- `hype/` the anniversary film (`BRIEF.md`, `src/data.ts` league facts,
+  `renders/film-v18.mp4`)
+- `draftroom/` the league's shared draft board
+
+---
+
 Fantasy-football auction draft + season-management copilot for one specific
 league. Local web app, **zero dependencies**: Python 3.9+ stdlib only, vanilla
 JS frontend (no build step), SQLite storage. Do not add pip/npm dependencies —
@@ -120,13 +179,13 @@ data/                  runtime SQLite DB + draft backups (gitignored)
 ## Branch state (Nov 2026)
 
 - **`claude/draft-locations-history-uefb9d` is the live branch** — the app,
-  the hype film (`hype/renders/film-v16.mp4`), the record book, everything.
+  the hype film (`hype/renders/film-v18.mp4`), the record book, everything.
   There is no `main`; clone with `--branch` or you may land elsewhere.
 - `claude/fantasy-football-draft-tool-xknzl5` is stale (merged into the
   live branch in Oct 2026). It still carries a contradictory draft-venue
   entry (Baltimore 2008 as a live draft) and an old film render. Nothing
   should be built on it.
-- The repo is ~410 MB packed because every film render (v11–v16, ~90 MB
+- The repo is ~410 MB packed because every film render (v11–v18, ~90 MB
   each) is in history; `--depth 1` clones are the norm.
 
 ## In-season state (what the app does now)

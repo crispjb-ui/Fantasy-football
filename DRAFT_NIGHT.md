@@ -7,7 +7,7 @@ recovery, copilot sync).
 ## Boot (5 minutes, at the venue)
 
 ```powershell
-cd C:\Users\crisp\Documents\Fantasy-football
+cd ~\Documents\Fantasy-football
 git pull                              # only if the venue has internet
 Start-Process python run.py           # copilot  -> http://127.0.0.1:8175
 python draftroom\run_draftroom.py     # draft room -> http://127.0.0.1:8300 (opens browser)

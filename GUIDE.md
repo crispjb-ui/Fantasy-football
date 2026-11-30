@@ -163,8 +163,10 @@ going.
    row shows the upgrade, usage trend (📈 = breakout signal), 🔗 handcuff
    flags, 🛡 block-bid flags (your top rival wants him), and a **FAAB bid
    range** already shaded to what rivals can actually pay.
-4. Place claims in ESPN, then log what you won (add/drop/FAAB) in the app —
-   or just ESPN-sync again Thursday morning and it self-corrects.
+4. Place claims in ESPN. With ESPN sync on, there is nothing to log — the
+   app reads rosters and FAAB straight from ESPN; just **Sync now** again
+   Thursday morning after claims process. (The manual add/drop ledger only
+   appears when ESPN sync isn't configured.)
 
 **Saturday night / Sunday morning (lineup):**
 
