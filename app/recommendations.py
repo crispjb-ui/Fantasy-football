@@ -410,9 +410,12 @@ def weekly_points(player, wk_proj, week):
     """(points, opponent, source) for one week. Uses fetched matchup
     projections when present, else season-pace estimate, respecting byes."""
     entry = wk_proj.get(player["id"])
-    if entry is not None:
+    on_bye = player.get("bye") == week
+    # Sleeper sends an empty weekly row (0 pts, no opponent) for bye-week players;
+    # that must read as BYE, not as a blank zero that looks like missing data.
+    if entry is not None and not (on_bye and not entry.get("opp")):
         return entry["points"], entry.get("opp"), "weekly"
-    if player.get("bye") == week:
+    if on_bye:
         return 0.0, "BYE", "bye"
     return round(player.get("points", 0) / config.GAMES_PER_SEASON, 1), None, "season-est"
 

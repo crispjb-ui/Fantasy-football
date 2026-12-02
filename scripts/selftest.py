@@ -1055,6 +1055,19 @@ _espn.apply_season_matchups(2024, {"members": _members, "teams": _teams24, "sche
 r, s = call("GET", "/api/records")
 check("records: re-pulling a season replaces its rows", r["team_weeks"] == 4, str(r["team_weeks"]))
 
+# --- a bye-week player with an empty Sleeper weekly row still reads as BYE ------------------
+# Week 13 2026: Jeanty/Hall showed a blank 0 instead of the BYE tag because Sleeper sent
+# {points: 0, opp: None} for them. The bye must win over an empty weekly row.
+import importlib  # noqa: E402
+_rec_mod = importlib.import_module("app.recommendations")
+_bye_p = {"id": "x:bye", "name": "Bye Guy", "position": "RB", "points": 170.0, "bye": 13}
+check("empty weekly row + bye week -> BYE",
+      _rec_mod.weekly_points(_bye_p, {"x:bye": {"points": 0.0, "opp": None}}, 13) == (0.0, "BYE", "bye"))
+check("real weekly row on a bye-flagged week still wins (stale bye data)",
+      _rec_mod.weekly_points(_bye_p, {"x:bye": {"points": 12.0, "opp": "KC"}}, 13) == (12.0, "KC", "weekly"))
+check("non-bye week with empty row stays weekly",
+      _rec_mod.weekly_points(_bye_p, {"x:bye": {"points": 0.0, "opp": None}}, 12) == (0.0, None, "weekly"))
+
 srv.shutdown()
 print()
 if failures:
