@@ -1132,13 +1132,17 @@ _s31 = [_g(1, 1, 60, 2, 59), _g(1, 3, 100, 4, 90), _g(2, 1, 60, 4, 59), _g(2, 3,
 _espn.apply_season_matchups(2031, {"members": _m4, "teams": _t4, "schedule": _s31,
                                    "settings": {"scheduleSettings": {"matchupPeriodCount": 3, "playoffTeamCount": 3}}})
 _y31 = next(x for x in _an.median_titles(_db.matchups_all(), _db.meta_get("matchup_settings") or {}, [], {})["seasons"] if x["season"] == 2031)
-check("median what-if: an unrecorded idle-week score is never invented", not _y31["resolved"] and "never recorded" in _y31["note"]
+check("median what-if: an unrecorded idle-week score is never invented", not _y31["resolved"] and "recorded no score" in _y31["note"]
       and {"week": 4, "manager": "Brett Crisp"} in _y31["idle"] and _y31["actual_seeds"][0]["manager"] == "Brett Crisp"
       and _y31["median_seeds"][0]["manager"] != "Brett Crisp", _y31["note"])
 _dep = {b["champion"]: b["if"] for b in _y31["depends"]}
 check("median what-if: each possible champion comes with its condition and how often it happened",
       "Brett Crisp" in _dep and "tops 70 in week 4" in _dep["Brett Crisp"] and "1 of 3 regular-season weeks" in _dep["Brett Crisp"]
       and len(_y31["depends"]) == 3, str(_y31["depends"]))
+check("median what-if: branches are weighted by how often each team cleared the bar",
+      abs(sum(o["chance"] for o in _y31["odds"]) - 1) < 0.01 and _y31["odds"][0]["chance"] >= _y31["odds"][-1]["chance"]
+      and {o["champion"]: o["chance"] for o in _y31["odds"]}["Brett Crisp"] == round(1 / 3, 3)
+      and _y31["note"].rstrip(".").endswith("otherwise " + _y31["odds"][0]["champion"]), str(_y31["odds"]) + " " + _y31["note"])
 check("median what-if: an undecided season adds no title to anyone",
       all(2031 not in t["median"] and 2031 not in t["actual"] for t in
           _an.median_titles(_db.matchups_all(), _db.meta_get("matchup_settings") or {}, [], {})["summary"]))

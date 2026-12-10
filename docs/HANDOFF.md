@@ -120,7 +120,10 @@ Don't duplicate them here.
   points on the Bye line. The simulation never invents a score: an unrecorded game
   is followed both ways, the season counts only if every path crowns the same
   team, and otherwise the row lists each possible champion with its condition.
-- Selftest: 273 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
+  On Brett's real data 2008 comes out as Link about 71%, Rob about 29% (real champion:
+  Singer). Rob wins only if Byrd scores 91 or less in week 14 and Farmer tops 87 in
+  week 15. It is not counted in the simulated title tally.
+- Selftest: 274 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
 
 **Season state (as of Week 12, Nov 26–29)**
 
@@ -271,7 +274,7 @@ Don't duplicate them here.
   exist (see the record-book tests for the pattern).
 - `/api/players` hides already-drafted players — resolve test ids from the
   DB, not that endpoint.
-- The test-suite count in `CLAUDE.md` drifts; it's 273 as of Dec 10, 2026.
+- The test-suite count in `CLAUDE.md` drifts; it's 274 as of Dec 10, 2026.
 
 ## 7. Decisions log (every correction, preference and call)
 

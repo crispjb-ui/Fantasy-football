@@ -460,25 +460,42 @@ def median_titles(rows, settings, champions, managers, default_playoff_teams=4):
             for r in reg:
                 reg_pts.setdefault(r["team_id"], []).append(r["points"])
 
-            def cond_text(c):
+            def cond(c):
+                """(plain-language condition, how often it happened in the regular season)"""
                 if len(c["missing"]) == 2 or c["known"] is None:
-                    return f"{lab(c['winner'])} beats {lab(c['loser'])} in week {c['week']} (no score for either)"
+                    return (f"{lab(c['winner'])} beats {lab(c['loser'])} in week {c['week']} "
+                            "(no score for either)"), 0.5
                 m = c["missing"][0]
                 pts = reg_pts.get(m, [])
                 over = sum(1 for p in pts if p > c["known"])
+                n = len(pts) or 1
                 if c["winner"] == m:
                     return (f"{lab(m)} tops {c['known']:g} in week {c['week']} "
-                            f"(did it in {over} of {len(pts)} regular-season weeks)")
+                            f"(did it in {over} of {len(pts)} regular-season weeks)"), over / n
                 return (f"{lab(m)} scores {c['known']:g} or less in week {c['week']} "
-                        f"({len(pts) - over} of {len(pts)} weeks)")
+                        f"({len(pts) - over} of {len(pts)} weeks)"), (n - over) / n
 
-            branches = [{"champion": lab(o["champion"]), "if": " and ".join(cond_text(c) for c in o["ifs"])}
-                        for o in outcomes]
-            row.update({"resolved": False, "depends": branches,
+            branches, chance = [], {}
+            for o in outcomes:
+                parts = [cond(c) for c in o["ifs"]]
+                pr = 1.0
+                for _, f in parts:
+                    pr *= f
+                name = lab(o["champion"])
+                branches.append({"champion": name, "if": " and ".join(t for t, _ in parts), "chance": round(pr, 3)})
+                chance[name] = chance.get(name, 0.0) + pr
+            # Each branch is weighted by how often that team cleared the bar in its own
+            # regular season, treating the unrecorded games as independent. A guide, not a result.
+            odds = sorted(({"champion": k, "chance": round(v, 3)} for k, v in chance.items()),
+                          key=lambda x: -x["chance"])
+            fav = odds[0]["champion"]
+            others = "; or ".join(f"{b['champion']} if {b['if']}" for b in branches if b["champion"] != fav)
+            row.update({"resolved": False, "depends": branches, "odds": odds,
+                        "actual_champion": hist["manager"] if hist else None,
                         "idle": [{"week": w, "manager": lab(t)} for w, t in idle],
-                        "note": ("ESPN never recorded a score for an idle team this season ("
-                                 + ", ".join(f"{lab(t)} week {w}" for w, t in idle) + "), so it comes down to: "
-                                 + "; ".join(f"{b['champion']} if {b['if']}" for b in branches))})
+                        "note": ("ESPN recorded no score for "
+                                 + " or ".join(f"{lab(t)} in week {w}" for w, t in idle)
+                                 + f" (idle those weeks). {others}; otherwise {fav}.")})
             out.append(row)
             continue
         best = min(outcomes, key=lambda o: len(o["ifs"]))
