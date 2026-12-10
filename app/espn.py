@@ -267,6 +267,19 @@ def _team_label(t):
             or f"Team {t.get('id')}")
 
 
+def _side_points(side):
+    """A matchup side's score. Old archive seasons sometimes leave totalPoints empty
+    (notably for a team on a playoff bye) while the per-period scores are still there."""
+    pts = float(side.get("totalPoints") or 0)
+    if pts == 0:
+        per = side.get("pointsByScoringPeriod") or {}
+        try:
+            pts = float(sum(float(v or 0) for v in per.values()))
+        except (TypeError, ValueError, AttributeError):
+            pts = 0.0
+    return pts
+
+
 def apply_season_matchups(season, data):
     """Reconcile one season's ESPN payload (dict, or the one-element list the
     leagueHistory endpoint returns) into the matchups table. Pure: no network.
@@ -299,7 +312,7 @@ def apply_season_matchups(season, data):
             # Playoff bye: no opponent, but the team still scored. The what-if bracket
             # replay needs that score, so keep it as an opponent-less row.
             solo = home if "teamId" in home else away
-            pts = float(solo.get("totalPoints") or 0) if "teamId" in solo else 0
+            pts = _side_points(solo) if "teamId" in solo else 0
             if pts > 0:
                 t = teams.get(solo["teamId"], {})
                 rows.append({"week": wk, "team_id": solo["teamId"], "team": t.get("name"),
@@ -307,7 +320,7 @@ def apply_season_matchups(season, data):
                              "opp": None, "opp_owner": None, "opp_points": None, "playoff": True})
                 byes += 1
             continue
-        hp, ap = float(home.get("totalPoints") or 0), float(away.get("totalPoints") or 0)
+        hp, ap = _side_points(home), _side_points(away)
         if hp == 0 and ap == 0:
             continue  # not played yet
         tier = m.get("playoffTierType")

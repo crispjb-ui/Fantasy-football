@@ -1122,6 +1122,25 @@ check("manager label: last name or history key folds onto the plaque name",
       _an._manager_label("K. Criscitiello", {"Kevin": "Kevin Criscitiello"}) == "Kevin Criscitiello" and
       _an._manager_label("omar nagji", {"Omar": "Omar Nagji"}) == "Omar Nagji" and _an._manager_label("zz_user9", {"Omar": "Omar Nagji"}) == "zz_user9")
 
+# --- an archive season where the bye team has no score: say why, don't guess ---------------
+# 2031: three playoff teams, so the real 1 seed (T1, 3-0 on 60-point weeks) sits out week 4
+# with no score on file. Under median scoring T3 takes the bye and T1 has to play that week.
+_s31 = [_g(1, 1, 60, 2, 59), _g(1, 3, 100, 4, 90), _g(2, 1, 60, 4, 59), _g(2, 3, 100, 2, 99),
+        _g(3, 1, 101, 3, 100), _g(3, 2, 50, 4, 40), _g(4, 3, 80, 2, 70, "WINNERS_BRACKET"),
+        _g(5, 1, 95, 3, 85, "WINNERS_BRACKET"),
+        {"matchupPeriodId": 4, "home": {"teamId": 1}, "playoffTierType": "WINNERS_BRACKET"}]
+_espn.apply_season_matchups(2031, {"members": _m4, "teams": _t4, "schedule": _s31,
+                                   "settings": {"scheduleSettings": {"matchupPeriodCount": 3, "playoffTeamCount": 3}}})
+_y31 = next(x for x in _an.median_titles(_db.matchups_all(), _db.meta_get("matchup_settings") or {}, [], {})["seasons"] if x["season"] == 2031)
+check("median what-if: a missing bye-week score is explained by name", not _y31["resolved"] and "Brett Crisp" in _y31["note"]
+      and "first-round bye" in _y31["note"] and _y31["actual_seeds"][0]["manager"] == "Brett Crisp" and _y31["median_seeds"][0]["manager"] != "Brett Crisp", _y31["note"])
+# the same bye entry with per-period scores but no totalPoints is readable after all
+_s31[-1] = {"matchupPeriodId": 4, "home": {"teamId": 1, "totalPoints": 0, "pointsByScoringPeriod": {"14": 70.5}}, "playoffTierType": "WINNERS_BRACKET"}
+_r31 = _espn.apply_season_matchups(2031, {"members": _m4, "teams": _t4, "schedule": _s31,
+                                          "settings": {"scheduleSettings": {"matchupPeriodCount": 3, "playoffTeamCount": 3}}})
+_y31 = next(x for x in _an.median_titles(_db.matchups_all(), _db.meta_get("matchup_settings") or {}, [], {})["seasons"] if x["season"] == 2031)
+check("matchup history: bye score read from per-period points when the total is empty", _r31["byes"] == 1 and _y31["resolved"], str(_r31) + " " + str(_y31.get("note")))
+
 srv.shutdown()
 print()
 if failures:

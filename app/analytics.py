@@ -399,6 +399,16 @@ def median_titles(rows, settings, champions, managers, default_playoff_teams=4):
         a_champ, _, a_problem = _play_bracket(a_seeds, weeks, score) if spots else (None, None, "no teams")
         hist = champ_by_year.get(season)
         if problem or not weeks:
+            # The usual cause: a team that really had a first-round bye is seeded lower
+            # here and has to play that week, but the archive kept no score for a bye.
+            size = 1
+            while size < spots:
+                size *= 2
+            sat_out = [lab(t) for t in a_seeds[:size - spots]
+                       if weeks and (weeks[0], t) not in scores]
+            if problem and sat_out and problem.startswith(f"no week-{weeks[0]} "):
+                problem += (f" — {' and '.join(sat_out)} had a real first-round bye that week and "
+                            "ESPN's archive kept no score for it, so this season can't be replayed")
             row.update({"resolved": False, "note": problem or "playoffs not finished"})
             out.append(row)
             continue
