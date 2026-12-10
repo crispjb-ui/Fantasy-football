@@ -46,7 +46,7 @@ works; direct page fetch of sports sites does not. `npm` registry works
 ## Setup for a cloud session (what was actually needed)
 
 ```bash
-python3 scripts/selftest.py                      # 270 checks, ~40 s, no network needed
+python3 scripts/selftest.py                      # 273 checks, ~40 s, no network needed
 python3 -m py_compile app/*.py && node --check web/js/app.js   # quick gate
 # UI smoke (optional): see scripts/ui_smoke/README.md
 #   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright-core@1.49.1 --prefix /tmp/pw

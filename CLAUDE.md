@@ -82,7 +82,7 @@ in via the SQLite `meta` table (`db.get_config()`).
 python3 run.py                    # start app on http://127.0.0.1:8175 (auto-opens browser)
 python3 run.py --no-open --port N # headless/dev
 FFDRAFT_DB=/tmp/x.db python3 ...  # point at a scratch database
-python3 scripts/selftest.py       # THE test suite: 270 end-to-end checks, exits non-zero on failure
+python3 scripts/selftest.py       # THE test suite: 273 end-to-end checks, exits non-zero on failure
 ```
 
 Always run `scripts/selftest.py` after changes; it boots a real server on a
@@ -169,7 +169,7 @@ data/                  runtime SQLite DB + draft backups (gitignored)
 
 ## Verification workflow used so far
 
-1. `python3 scripts/selftest.py` (all 270 must pass).
+1. `python3 scripts/selftest.py` (all 273 must pass).
 2. UI smoke via Playwright: `scripts/ui_smoke/` (README there) — seed a
    scratch DB into ESPN-live state, boot the server, drive the Lineup and
    History views, assert zero page errors, screenshot.

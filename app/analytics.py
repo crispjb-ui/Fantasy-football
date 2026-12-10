@@ -302,6 +302,54 @@ def _play_bracket(seeds, weeks, score, name=str):
     return slots[0], runner_up, None
 
 
+def _bracket_outcomes(seeds, weeks, score, cap=64):
+    """Every way the bracket can finish. A game with both scores on file has one
+    winner; a game where a score was never recorded is followed both ways, with the
+    condition noted. Returns (outcomes, problem); an outcome is
+    {champion, runner_up, ifs: [{week, winner, loser, missing: [team], known}]}."""
+    if not seeds:
+        return [], "no teams"
+    size = 1
+    while size < len(seeds):
+        size *= 2
+    start = [seeds[s - 1] if s <= len(seeds) else None for s in _bracket_order(size)]
+    rank = {t: i for i, t in enumerate(seeds)}
+    outcomes = []
+
+    def play(slots, rnd, ifs, loser):
+        if len(slots) == 1:
+            outcomes.append({"champion": slots[0], "runner_up": loser, "ifs": ifs})
+            return None
+        if rnd >= len(weeks):
+            return "playoffs not finished"
+        pairs = list(zip(slots[::2], slots[1::2]))
+
+        def game(i, nxt, ifs, loser):
+            if len(outcomes) >= cap:
+                return None
+            if i == len(pairs):
+                return play(nxt, rnd + 1, ifs, loser)
+            a, b = pairs[i]
+            if a is None or b is None:
+                return game(i + 1, nxt + [a if b is None else b], ifs, loser)
+            sa, sb = score(weeks[rnd], a), score(weeks[rnd], b)
+            if sa is not None and sb is not None:
+                win = a if (sa > sb or (sa == sb and rank[a] < rank[b])) else b
+                return game(i + 1, nxt + [win], ifs, b if win == a else a)
+            err = None
+            for win, lose in ((a, b), (b, a)):
+                cond = {"week": weeks[rnd], "winner": win, "loser": lose,
+                        "missing": [t for t, v in ((a, sa), (b, sb)) if v is None],
+                        "known": sa if sa is not None else sb}
+                err = game(i + 1, nxt + [win], ifs + [cond], lose) or err
+            return err
+
+        return game(0, [], ifs, loser)
+
+    problem = play(start, 0, [], None)
+    return outcomes, problem
+
+
 def _season_table(reg_rows):
     """Per team: head-to-head and vs-median W/L/T plus points-for."""
     by_week, table = {}, {}
@@ -395,23 +443,49 @@ def median_titles(rows, settings, champions, managers, default_playoff_teams=4):
         row["gets_in"] = [lab(t) for t in m_seeds if t not in a_seeds]
         row["drops_out"] = [lab(t) for t in a_seeds if t not in m_seeds]
 
-        m_champ, m_ru, problem = _play_bracket(m_seeds, weeks, score, lab) if spots else (None, None, "no teams")
+        outcomes, problem = _bracket_outcomes(m_seeds, weeks, score)
         a_champ, _, a_problem = _play_bracket(a_seeds, weeks, score) if spots else (None, None, "no teams")
         hist = champ_by_year.get(season)
-        if problem or not weeks:
-            # The usual cause: a team that really had a first-round bye is seeded lower
-            # here and has to play that week, but the archive kept no score for a bye.
-            size = 1
-            while size < spots:
-                size *= 2
-            sat_out = [lab(t) for t in a_seeds[:size - spots]
-                       if weeks and (weeks[0], t) not in scores]
-            if problem and sat_out and problem.startswith(f"no week-{weeks[0]} "):
-                problem += (f" — {' and '.join(sat_out)} had a real first-round bye that week and "
-                            "ESPN's archive kept no score for it, so this season can't be replayed")
+        if problem or not weeks or not outcomes:
             row.update({"resolved": False, "note": problem or "playoffs not finished"})
             out.append(row)
             continue
+        champs = {o["champion"] for o in outcomes}
+        idle = sorted({(c["week"], t) for o in outcomes for c in o["ifs"] for t in c["missing"]})
+        if len(champs) > 1:
+            # A team that really sat idle (a bye, or eliminated with no consolation game)
+            # has to play here, and ESPN recorded no score for an idle team that year.
+            # Don't invent one: say who wins under each result and how likely each is.
+            reg_pts = {}
+            for r in reg:
+                reg_pts.setdefault(r["team_id"], []).append(r["points"])
+
+            def cond_text(c):
+                if len(c["missing"]) == 2 or c["known"] is None:
+                    return f"{lab(c['winner'])} beats {lab(c['loser'])} in week {c['week']} (no score for either)"
+                m = c["missing"][0]
+                pts = reg_pts.get(m, [])
+                over = sum(1 for p in pts if p > c["known"])
+                if c["winner"] == m:
+                    return (f"{lab(m)} tops {c['known']:g} in week {c['week']} "
+                            f"(did it in {over} of {len(pts)} regular-season weeks)")
+                return (f"{lab(m)} scores {c['known']:g} or less in week {c['week']} "
+                        f"({len(pts) - over} of {len(pts)} weeks)")
+
+            branches = [{"champion": lab(o["champion"]), "if": " and ".join(cond_text(c) for c in o["ifs"])}
+                        for o in outcomes]
+            row.update({"resolved": False, "depends": branches,
+                        "idle": [{"week": w, "manager": lab(t)} for w, t in idle],
+                        "note": ("ESPN never recorded a score for an idle team this season ("
+                                 + ", ".join(f"{lab(t)} week {w}" for w, t in idle) + "), so it comes down to: "
+                                 + "; ".join(f"{b['champion']} if {b['if']}" for b in branches))})
+            out.append(row)
+            continue
+        best = min(outcomes, key=lambda o: len(o["ifs"]))
+        m_champ, m_ru = best["champion"], best["runner_up"]
+        if idle:  # same champion whichever way the unrecorded game goes
+            row["note"] = ("holds either way: no score on file for "
+                           + ", ".join(f"{lab(t)} week {w}" for w, t in idle))
         # Replaying the REAL seeds through the same bracket should reproduce the real
         # champion. When it doesn't, that season's format (seeding rule, divisions,
         # two-week rounds) differs from what this assumes — say so instead of guessing.

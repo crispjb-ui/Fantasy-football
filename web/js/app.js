@@ -749,7 +749,7 @@ async function renderHistory(gen) {
         <div class="table-wrap"><table>
           <tr><th>Year</th><th>Actual champion</th><th>Median champion</th><th>Gets in</th><th>Drops out</th><th></th></tr>
           ${mSeasons.slice().reverse().map(x => x.resolved ? `<tr><td>${x.season}</td><td>${esc(x.actual_champion || "?")}</td>
-            <td>${x.changed ? `<b>${esc(x.median_champion)}</b>` : `<span class="dim">same</span>`}</td>
+            <td${x.note ? ` title="${esc(x.note)}"` : ""}>${x.changed ? `<b>${esc(x.median_champion)}</b>` : `<span class="dim">same</span>`}${x.note ? " *" : ""}</td>
             <td>${esc(x.gets_in.join(", ") || "—")}</td><td class="dim">${esc(x.drops_out.join(", ") || "—")}</td>
             <td title="${x.verified === false ? "Replaying the real seeds did not reproduce the real champion (" + esc(x.replay_champion || "?") + ") — that season's playoff format differs from what this assumes" : x.verified ? "replaying the real seeds reproduces the real champion" : "no plaque entry to check against"}">${x.verified === false ? "⚠" : x.verified ? "✓" : ""}</td></tr>`
             : `<tr><td>${x.season}</td><td colspan="5" class="dim">${esc(x.note || "not resolved")}</td></tr>`).join("")}
