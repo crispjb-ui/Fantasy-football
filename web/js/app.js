@@ -728,13 +728,16 @@ async function renderHistory(gen) {
   const yrs = a => a.length ? a.join(" · ") : "—";
   const medianPanel = !mSeasons.length ? "" : `
   <div class="panel" id="medianPanel">
-    <h2>What if: league-median scoring <span class="hint dim">${M.resolved} finished season${M.resolved === 1 ? "" : "s"} replayed · the champion changes in ${M.changed}</span></h2>
+    <h2>Median-scoring simulation <span class="hint dim">${M.resolved} finished season${M.resolved === 1 ? "" : "s"} replayed · the champion changes in ${M.changed}</span></h2>
     <div class="note" style="margin-bottom:8px">Every regular-season week each team also plays the league median: score in the top half, get a second win.
       Seeds come from the combined record (points-for breaks ties), then the playoffs are replayed with the scores each team really put up those weeks.
       It can't know how a lineup would have changed with a title on the line.</div>
+    <div style="margin:0 0 10px"><b>Result:</b> ${M.summary.filter(t => t.median.length).map(t => `${esc(t.manager.split(" ").slice(-1)[0])} ${t.median.length}`).join(" · ") || "no finished seasons yet"}
+      <span class="dim"> — titles under median scoring, ${M.resolved} season${M.resolved === 1 ? "" : "s"}.${(() => { const sw = M.summary.map(t => [t.manager, t.median.length - t.actual.length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+        return sw.length ? " Biggest swings: " + [sw[0], sw[sw.length - 1]].filter((x, i, a) => a.indexOf(x) === i).map(x => `${esc(x[0])} ${x[1] > 0 ? "+" : ""}${x[1]}`).join(", ") + "." : ""; })()}</span></div>
     <div class="grid2">
       <div>
-        <div class="note" style="margin:0 0 2px"><b>Titles by manager</b></div>
+        <div class="note" style="margin:0 0 2px"><b>Titles by manager</b> <span class="dim">— both columns count only the ${M.resolved} replayed season${M.resolved === 1 ? "" : "s"}${mSeasons.some(x => !x.resolved) ? "; not replayed: " + mSeasons.filter(x => !x.resolved).map(x => x.season).join(", ") : ""}</span></div>
         <div class="table-wrap"><table>
           <tr><th>Manager</th><th class="r">Actual</th><th class="r">Median</th><th class="r">+/−</th><th class="r" title="playoff appearances: actual → under median scoring">Playoffs</th><th>Median-title years</th></tr>
           ${M.summary.map(t => { const d = t.median.length - t.actual.length; return `<tr><td>${esc(t.manager)}</td>

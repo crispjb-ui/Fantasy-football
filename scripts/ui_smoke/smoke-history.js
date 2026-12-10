@@ -32,6 +32,7 @@ const EXPECT_ROWS = process.env.EXPECT_ROWS === "1";
     (await page.$("#medianPanel")) ? ok("median what-if panel present") : fail("no median panel");
     const mp = (await page.textContent("#medianPanel").catch(() => "")) || "";
     /7 finished seasons replayed/.test(mp) ? ok("every finished season replayed") : fail("replay count: " + mp.slice(0, 140));
+    /Median-scoring simulation/.test(mp) && /Result:/.test(mp) && /titles under median scoring, 7 seasons/.test(mp) ? ok("panel leads with a plain result line") : fail("no result line: " + mp.slice(0, 200));
     /Titles by manager/.test(mp) && /Season by season/.test(mp) ? ok("title tally and season table render") : fail("median tables missing");
     /Top-half wks/.test(mp) && /of 14/.test(mp) ? ok("top-half weeks shown out of 14") : fail("top-half column missing");
     const before = await page.$eval("#median-year", (e) => e.value);

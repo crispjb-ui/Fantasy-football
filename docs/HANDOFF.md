@@ -114,7 +114,7 @@ Don't duplicate them here.
   Never seen with real data: seasons where replaying the real seeds doesn't match
   the plaque get a warning mark, which will show where a year's playoff format
   (team count, seeding rule, divisions) differs from the assumptions.
-- Selftest: 267 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
+- Selftest: 268 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
 
 **Season state (as of Week 12, Nov 26–29)**
 
@@ -265,7 +265,7 @@ Don't duplicate them here.
   exist (see the record-book tests for the pattern).
 - `/api/players` hides already-drafted players — resolve test ids from the
   DB, not that endpoint.
-- The test-suite count in `CLAUDE.md` drifts; it's 267 as of Dec 10, 2026.
+- The test-suite count in `CLAUDE.md` drifts; it's 268 as of Dec 10, 2026.
 
 ## 7. Decisions log (every correction, preference and call)
 

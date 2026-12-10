@@ -271,7 +271,7 @@ def _bracket_order(size):
     return order
 
 
-def _play_bracket(seeds, weeks, score):
+def _play_bracket(seeds, weeks, score, name=str):
     """seeds: team ids best-first; weeks: playoff weeks in order; score(week, team)
     -> points or None. Returns (champion, runner_up, problem). Top seeds get the
     byes when the field isn't a power of two; a tie goes to the better seed."""
@@ -293,7 +293,8 @@ def _play_bracket(seeds, weeks, score):
                 continue
             sa, sb = score(weeks[rnd], a), score(weeks[rnd], b)
             if sa is None or sb is None:
-                return None, None, f"no week-{weeks[rnd]} score for a team in the bracket"
+                missing = " and ".join(name(t) for t, v in ((a, sa), (b, sb)) if v is None)
+                return None, None, f"no week-{weeks[rnd]} score on file for {missing}"
             win = a if (sa > sb or (sa == sb and rank[a] < rank[b])) else b
             nxt.append(win)
             runner_up = b if win == a else a
@@ -394,7 +395,7 @@ def median_titles(rows, settings, champions, managers, default_playoff_teams=4):
         row["gets_in"] = [lab(t) for t in m_seeds if t not in a_seeds]
         row["drops_out"] = [lab(t) for t in a_seeds if t not in m_seeds]
 
-        m_champ, m_ru, problem = _play_bracket(m_seeds, weeks, score) if spots else (None, None, "no teams")
+        m_champ, m_ru, problem = _play_bracket(m_seeds, weeks, score, lab) if spots else (None, None, "no teams")
         a_champ, _, a_problem = _play_bracket(a_seeds, weeks, score) if spots else (None, None, "no teams")
         hist = champ_by_year.get(season)
         if problem or not weeks:

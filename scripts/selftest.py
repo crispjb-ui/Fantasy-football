@@ -1116,6 +1116,8 @@ _sc = {(1, "c"): 90, (1, "d"): 80, (1, "e"): 70, (1, "f"): 95, (2, "a"): 100, (2
 check("bracket: six teams, top two byes, tie to the better seed", _an._play_bracket(list("abcdef"), [1, 2, 3], lambda w, t: _sc.get((w, t))) == ("f", "a", None),
       str(_an._play_bracket(list("abcdef"), [1, 2, 3], lambda w, t: _sc.get((w, t)))))
 check("bracket: unfinished playoffs are reported, not guessed", _an._play_bracket(list("abcd"), [1], lambda w, t: 1.0)[2] == "playoffs not finished")
+check("bracket: a missing score names the team and the week",
+      _an._play_bracket(list("abcd"), [7, 8], lambda w, t: None if t == "c" else 1.0, lambda t: "Team " + t.upper())[2] == "no week-7 score on file for Team C")
 check("manager label: last name or history key folds onto the plaque name",
       _an._manager_label("K. Criscitiello", {"Kevin": "Kevin Criscitiello"}) == "Kevin Criscitiello" and
       _an._manager_label("omar nagji", {"Omar": "Omar Nagji"}) == "Omar Nagji" and _an._manager_label("zz_user9", {"Omar": "Omar Nagji"}) == "zz_user9")
