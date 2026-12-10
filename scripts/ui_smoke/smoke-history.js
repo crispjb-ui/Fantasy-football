@@ -6,7 +6,7 @@ const OUT = __dirname;
 const EXPECT_ROWS = process.env.EXPECT_ROWS === "1";
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
@@ -26,6 +26,20 @@ const EXPECT_ROWS = process.env.EXPECT_ROWS === "1";
     /2019–2025/.test(view) ? ok("season span shown") : fail("season span missing: " + view.slice(0, 120));
   } else {
     /Nothing pulled yet/.test(view) ? ok("empty state explains the pull") : fail("empty state missing");
+  }
+  // What-if panel: league-median scoring, re-seeded and replayed on the real scores
+  if (EXPECT_ROWS) {
+    (await page.$("#medianPanel")) ? ok("median what-if panel present") : fail("no median panel");
+    const mp = (await page.textContent("#medianPanel").catch(() => "")) || "";
+    /7 finished seasons replayed/.test(mp) ? ok("every finished season replayed") : fail("replay count: " + mp.slice(0, 140));
+    /Titles by manager/.test(mp) && /Season by season/.test(mp) ? ok("title tally and season table render") : fail("median tables missing");
+    /Top-half wks/.test(mp) && /of 14/.test(mp) ? ok("top-half weeks shown out of 14") : fail("top-half column missing");
+    const before = await page.$eval("#median-year", (e) => e.value);
+    await page.selectOption("#median-year", "2021");
+    await page.waitForFunction(() => document.querySelector("#median-year")?.value === "2021", null, { timeout: 10000 });
+    before === "2025" ? ok("defaults to the latest season, switches to 2021") : fail("default year " + before);
+  } else {
+    (await page.$("#medianPanel")) ? fail("median panel shown with no data") : ok("no median panel until matchups are pulled");
   }
   const from = await page.getAttribute("#rbPull", "data-from");
   if (EXPECT_ROWS) {

@@ -697,7 +697,7 @@ function recTable(title, rows, showMargin) {
 }
 
 async function renderHistory(gen) {
-  const [h, R] = await Promise.all([api("/api/league_history"), api("/api/records")]);
+  const [h, R, M] = await Promise.all([api("/api/league_history"), api("/api/records"), api("/api/median_titles")]);
   if (stale(gen)) return;
   const season = (S.app && S.app.config && S.app.config.season) || new Date().getFullYear();
   const recordBook = `
@@ -719,6 +719,53 @@ async function renderHistory(gen) {
           </table></div>
         </div>
       </div>` : `<div class="note">Nothing pulled yet. This uses your ESPN cookies from Data &amp; Setup and reads every season's matchups — takes about a minute for twenty seasons.</div>`}
+  </div>`;
+  // What-if: league-median scoring. Needs the pulled matchups, so it lives under the record book.
+  const mSeasons = M.seasons || [];
+  const mYear = S.medianYear && mSeasons.some(x => String(x.season) === String(S.medianYear)) ? +S.medianYear
+    : (mSeasons.length ? mSeasons[mSeasons.length - 1].season : null);
+  const mCur = mSeasons.find(x => x.season === mYear);
+  const yrs = a => a.length ? a.join(" · ") : "—";
+  const medianPanel = !mSeasons.length ? "" : `
+  <div class="panel" id="medianPanel">
+    <h2>What if: league-median scoring <span class="hint dim">${M.resolved} finished season${M.resolved === 1 ? "" : "s"} replayed · the champion changes in ${M.changed}</span></h2>
+    <div class="note" style="margin-bottom:8px">Every regular-season week each team also plays the league median: score in the top half, get a second win.
+      Seeds come from the combined record (points-for breaks ties), then the playoffs are replayed with the scores each team really put up those weeks.
+      It can't know how a lineup would have changed with a title on the line.</div>
+    <div class="grid2">
+      <div>
+        <div class="note" style="margin:0 0 2px"><b>Titles by manager</b></div>
+        <div class="table-wrap"><table>
+          <tr><th>Manager</th><th class="r">Actual</th><th class="r">Median</th><th class="r">+/−</th><th class="r" title="playoff appearances: actual → under median scoring">Playoffs</th><th>Median-title years</th></tr>
+          ${M.summary.map(t => { const d = t.median.length - t.actual.length; return `<tr><td>${esc(t.manager)}</td>
+            <td class="r" title="${esc(yrs(t.actual))}">${t.actual.length}</td><td class="r"><b>${t.median.length}</b></td>
+            <td class="r" style="color:${d > 0 ? "var(--green)" : d < 0 ? "var(--red)" : "inherit"}">${d > 0 ? "+" + d : d || "—"}</td>
+            <td class="r dim">${t.playoffs_actual} → ${t.playoffs_median}</td><td class="dim">${esc(yrs(t.median))}</td></tr>`; }).join("")}
+        </table></div>
+        <div class="note" style="margin:10px 0 2px"><b>Season by season</b></div>
+        <div class="table-wrap"><table>
+          <tr><th>Year</th><th>Actual champion</th><th>Median champion</th><th>Gets in</th><th>Drops out</th><th></th></tr>
+          ${mSeasons.slice().reverse().map(x => x.resolved ? `<tr><td>${x.season}</td><td>${esc(x.actual_champion || "?")}</td>
+            <td>${x.changed ? `<b>${esc(x.median_champion)}</b>` : `<span class="dim">same</span>`}</td>
+            <td>${esc(x.gets_in.join(", ") || "—")}</td><td class="dim">${esc(x.drops_out.join(", ") || "—")}</td>
+            <td title="${x.verified === false ? "Replaying the real seeds did not reproduce the real champion (" + esc(x.replay_champion || "?") + ") — that season's playoff format differs from what this assumes" : x.verified ? "replaying the real seeds reproduces the real champion" : "no plaque entry to check against"}">${x.verified === false ? "⚠" : x.verified ? "✓" : ""}</td></tr>`
+            : `<tr><td>${x.season}</td><td colspan="5" class="dim">${esc(x.note || "not resolved")}</td></tr>`).join("")}
+        </table></div>
+        ${M.unverified.length ? `<div class="note" style="color:var(--amber)">⚠ ${M.unverified.join(", ")}: the bracket replay doesn't match the plaque, so treat that year's what-if as unverified.</div>` : ""}
+      </div>
+      <div>
+        <div class="note" style="margin:0 0 2px"><b>Top-half weeks and the median standings</b>
+          <select id="median-year" style="margin-left:8px">${mSeasons.slice().reverse().map(x => `<option value="${x.season}" ${x.season === mYear ? "selected" : ""}>${x.season}</option>`).join("")}</select>
+          <span class="dim">${mCur ? `${mCur.reg_weeks} weeks · ${mCur.playoff_teams} playoff teams${mCur.format_from_espn ? "" : " (assumed)"}` : ""}</span></div>
+        <div class="table-wrap"><table>
+          <tr><th>#</th><th>Manager</th><th class="r" title="weeks scored above the league median">Top-half wks</th><th class="r">Real rec</th><th class="r">With median</th><th class="r">PF</th><th class="r" title="place in the real standings">Was</th></tr>
+          ${mCur ? mCur.standings.map((t, i) => `<tr${i === mCur.playoff_teams - 1 ? ' style="border-bottom:2px solid var(--line, #444)"' : ""}><td>${i + 1}</td><td>${esc(t.manager)}</td>
+            <td class="r"><b>${t.top_half}</b> <span class="dim">of ${t.top_half + t.bottom_half}</span></td><td class="r dim">${esc(t.rec)}</td>
+            <td class="r">${esc(t.combined)}</td><td class="r">${t.pf.toFixed(1)}</td>
+            <td class="r" style="color:${t.actual_rank > i + 1 ? "var(--green)" : t.actual_rank < i + 1 ? "var(--red)" : "inherit"}">${t.actual_rank}</td></tr>`).join("") : ""}
+        </table></div>
+      </div>
+    </div>
   </div>`;
   const years = Object.keys(h.standings).sort((a, b) => b - a);
   const year = S.historyYear && h.standings[S.historyYear] ? S.historyYear : years[0];
@@ -755,7 +802,7 @@ async function renderHistory(gen) {
       <td>${r.pa.toFixed(1)}</td>
     </tr>`).join("");
 
-  $("#view").innerHTML = recordBook + `
+  $("#view").innerHTML = recordBook + medianPanel + `
   <div class="cols">
     <div>
       <div class="panel">
@@ -789,6 +836,7 @@ async function renderHistory(gen) {
     </div>
   </div>`;
   $("#hist-year").onchange = e => { S.historyYear = e.target.value; renderHistory(++renderGen); };
+  const my = $("#median-year"); if (my) my.onchange = e => { S.medianYear = e.target.value; renderHistory(++renderGen); };
   const pullHistory = async (from) => {
     const st = $("#rbStatus");
     st.textContent = from < season ? "Pulling seasons from ESPN… (about a minute)" : `Updating ${season} from ESPN…`;

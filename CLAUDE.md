@@ -82,7 +82,7 @@ in via the SQLite `meta` table (`db.get_config()`).
 python3 run.py                    # start app on http://127.0.0.1:8175 (auto-opens browser)
 python3 run.py --no-open --port N # headless/dev
 FFDRAFT_DB=/tmp/x.db python3 ...  # point at a scratch database
-python3 scripts/selftest.py       # THE test suite: 250 end-to-end checks, exits non-zero on failure
+python3 scripts/selftest.py       # THE test suite: 267 end-to-end checks, exits non-zero on failure
 ```
 
 Always run `scripts/selftest.py` after changes; it boots a real server on a
@@ -169,7 +169,7 @@ data/                  runtime SQLite DB + draft backups (gitignored)
 
 ## Verification workflow used so far
 
-1. `python3 scripts/selftest.py` (all 250 must pass).
+1. `python3 scripts/selftest.py` (all 267 must pass).
 2. UI smoke via Playwright: `scripts/ui_smoke/` (README there) — seed a
    scratch DB into ESPN-live state, boot the server, drive the Lineup and
    History views, assert zero page errors, screenshot.
@@ -198,7 +198,13 @@ fetched (season totals are a tiebreaker only), with a 'This wk' column,
 heat-floored FAAB bids, and injured-starter replacements tagged. The Lineup
 tab's streaming panel answers "who do I pick up at X for week N" with its
 own week control, Vegas implied totals and last-3 actuals. With ESPN live
-there is no manual transaction ledger — ESPN is the ledger.
+there is no manual transaction ledger — ESPN is the ledger. The History tab
+carries the record book and, under it, the league-median what-if
+(`analytics.median_titles`, `/api/median_titles`): each regular-season week
+every team also plays the league median, seeds come from the combined record
+(points-for breaks ties), and the bracket is replayed on the scores teams really
+posted. It checks itself by replaying the real seeds against the plaque and
+flags any season where that doesn't reproduce the real champion.
 
 ## Product philosophy
 

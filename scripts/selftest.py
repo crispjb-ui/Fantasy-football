@@ -1068,6 +1068,58 @@ check("real weekly row on a bye-flagged week still wins (stale bye data)",
 check("non-bye week with empty row stays weekly",
       _rec_mod.weekly_points(_bye_p, {"x:bye": {"points": 0.0, "opp": None}}, 12) == (0.0, None, "weekly"))
 
+# --- what-if: league-median scoring ------------------------------------------------------------
+# 2030 fixture: T3 goes 2-1 on luck (210 PF); T2 goes 1-2 with 283 PF. Real seeds are T1,T3
+# and T1 wins the final 80-70. Under median scoring T2 takes the 2 seed on points and its
+# 120 that week beats T1 — a different champion. T2/T4 sit out week 4 as opponent-less rows.
+_an = importlib.import_module("app.analytics")
+_m4 = _members + [{"id": "{D}", "displayName": "jsing88", "firstName": "Justin", "lastName": "Singer"}]
+_t4 = _teams24 + [{"id": 4, "name": "Singer's Secret Sauce", "owners": ["{D}"]}]
+def _g(wk, a, ap, b, bp, tier="NONE"):
+    return {"matchupPeriodId": wk, "home": {"teamId": a, "totalPoints": ap}, "away": {"teamId": b, "totalPoints": bp}, "playoffTierType": tier}
+_s30 = [_g(1, 1, 100, 2, 99), _g(1, 3, 60, 4, 50), _g(2, 1, 100, 4, 55), _g(2, 3, 90, 2, 89),
+        _g(3, 1, 100, 3, 60), _g(3, 2, 95, 4, 50), _g(4, 1, 80, 3, 70, "WINNERS_BRACKET"),
+        {"matchupPeriodId": 4, "home": {"teamId": 2, "totalPoints": 120.0}, "playoffTierType": "LOSERS_CONSOLATION_LADDER"},
+        {"matchupPeriodId": 4, "away": {"teamId": 4, "totalPoints": 40.0}}]
+_r30 = _espn.apply_season_matchups(2030, {"members": _m4, "teams": _t4, "schedule": _s30,
+                                          "settings": {"scheduleSettings": {"matchupPeriodCount": 3, "playoffTeamCount": 2}}})
+check("matchup history: bye-week scores kept, counted apart from games", _r30["team_weeks"] == 14 and _r30["byes"] == 2, str(_r30))
+check("matchup history: season's playoff format stored", (_db.meta_get("matchup_settings") or {}).get("2030") == {"reg_weeks": 3, "playoff_teams": 2},
+      str(_db.meta_get("matchup_settings")))
+r, s = call("GET", "/api/records")
+check("records: opponent-less bye rows stay out of the record book", r["team_weeks"] == 18 and all(x["opp"] for x in r["worst_win"] + r["highest"]), str(r["team_weeks"]))
+check("records: a real name beats the ESPN username", any(o["owner"] == "Justin Singer" for o in r["owners"]), str([o["owner"] for o in r["owners"]]))
+r, s = call("GET", "/api/median_titles")
+_y30 = next(x for x in r["seasons"] if x["season"] == 2030)
+check("median what-if: real seeds replay to the real champion", s == 200 and _y30["resolved"] and _y30["replay_champion"] == "Brett Crisp"
+      and [x["manager"] for x in _y30["actual_seeds"]] == ["Brett Crisp", "Omar Nagji"], str(_y30)[:200])
+check("median what-if: points-for breaks the tie and re-seeds", [x["manager"] for x in _y30["median_seeds"]] == ["Brett Crisp", "James Farmer"]
+      and _y30["median_seeds"][1]["combined"] == "3-3" and _y30["gets_in"] == ["James Farmer"] and _y30["drops_out"] == ["Omar Nagji"], str(_y30["median_seeds"]))
+check("median what-if: replayed bracket crowns a different champion", _y30["median_champion"] == "James Farmer" and _y30["changed"]
+      and _y30["median_runner_up"] == "Brett Crisp", str({k: _y30.get(k) for k in ("median_champion", "changed", "median_runner_up")}))
+_st30 = {x["manager"]: x for x in _y30["standings"]}
+check("median what-if: top-half weeks counted for every team", [_st30[m]["top_half"] for m in ("Brett Crisp", "James Farmer", "Omar Nagji", "Justin Singer")] == [3, 2, 1, 0]
+      and _st30["James Farmer"]["actual_rank"] == 3, str({k: (v["top_half"], v["actual_rank"]) for k, v in _st30.items()}))
+_sum = {t["manager"]: t for t in r["summary"]}
+check("median what-if: titles tallied per manager, unfinished seasons left out", r["resolved"] == 1 and r["changed"] == 1
+      and _sum["James Farmer"]["median"] == [2030] and _sum["Brett Crisp"]["actual"] == [2030] and _sum["Brett Crisp"]["median"] == []
+      and all(not x["resolved"] for x in r["seasons"] if x["season"] != 2030), str(r["summary"])[:200])
+# when the plaque says someone else won, the season is flagged instead of trusted
+_mt = _an.median_titles(_db.matchups_all(), _db.meta_get("matchup_settings") or {},
+                        [{"year": 2030, "team": "x", "manager": "Omar Nagji", "key": "Omar"}],
+                        {"Crisp": "Brett Crisp", "Farmer": "James Farmer", "Omar": "Omar Nagji", "Singer": "Justin Singer"})
+check("median what-if: replay that disagrees with the plaque is flagged", _mt["unverified"] == [2030] and
+      next(x for x in _mt["seasons"] if x["season"] == 2030)["actual_champion"] == "Omar Nagji", str(_mt["unverified"]))
+# bracket mechanics: seeding order, byes for the top seeds, ties to the better seed, missing scores
+check("bracket: 8-team seeding order", _an._bracket_order(8) == [1, 8, 4, 5, 2, 7, 3, 6])
+_sc = {(1, "c"): 90, (1, "d"): 80, (1, "e"): 70, (1, "f"): 95, (2, "a"): 100, (2, "d"): 100, (2, "b"): 60, (2, "f"): 61, (3, "a"): 50, (3, "f"): 99}
+check("bracket: six teams, top two byes, tie to the better seed", _an._play_bracket(list("abcdef"), [1, 2, 3], lambda w, t: _sc.get((w, t))) == ("f", "a", None),
+      str(_an._play_bracket(list("abcdef"), [1, 2, 3], lambda w, t: _sc.get((w, t)))))
+check("bracket: unfinished playoffs are reported, not guessed", _an._play_bracket(list("abcd"), [1], lambda w, t: 1.0)[2] == "playoffs not finished")
+check("manager label: last name or history key folds onto the plaque name",
+      _an._manager_label("K. Criscitiello", {"Kevin": "Kevin Criscitiello"}) == "Kevin Criscitiello" and
+      _an._manager_label("omar nagji", {"Omar": "Omar Nagji"}) == "Omar Nagji" and _an._manager_label("zz_user9", {"Omar": "Omar Nagji"}) == "zz_user9")
+
 srv.shutdown()
 print()
 if failures:

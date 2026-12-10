@@ -22,5 +22,8 @@ for season in range(2019, 2026):
         sched.append({"matchupPeriodId": wk, "home": {"teamId": 1, "totalPoints": a}, "away": {"teamId": 2, "totalPoints": b}, "playoffTierType": "NONE"})
         sched.append({"matchupPeriodId": wk, "home": {"teamId": 3, "totalPoints": c}, "away": {"teamId": 4, "totalPoints": d}, "playoffTierType": "NONE"})
     sched.append({"matchupPeriodId": 15, "home": {"teamId": 1, "totalPoints": 142.2}, "away": {"teamId": 3, "totalPoints": 101.9}, "playoffTierType": "WINNERS_BRACKET"})
+    # the other two keep scoring in week 15, so the median what-if can replay a re-seeded final
+    sched.append({"matchupPeriodId": 15, "home": {"teamId": 2, "totalPoints": round(rng.uniform(55, 175), 1)},
+                  "away": {"teamId": 4, "totalPoints": round(rng.uniform(55, 175), 1)}, "playoffTierType": "LOSERS_CONSOLATION_LADDER"})
     print(espn.apply_season_matchups(season, {"members": members, "teams": teams, "schedule": sched,
-                                              "settings": {"scheduleSettings": {"matchupPeriodCount": 14}}}))
+                                              "settings": {"scheduleSettings": {"matchupPeriodCount": 14, "playoffTeamCount": 2}}}))

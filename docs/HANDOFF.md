@@ -107,7 +107,14 @@ Don't duplicate them here.
   actuals; a league record book from every ESPN season's matchups.
 - Draft venues in the film fully confirmed (see Decisions). Two photos Brett
   supplied in Aug are in `hype/public/photos/` (`2012-4.jpg`, `2024-4.jpg`).
-- Selftest: 250 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
+- **League-median what-if** (Dec 10): History tab, under the record book. Titles by
+  manager under median scoring, season-by-season champion changes, and each team's
+  top-half weeks. Built because Brett asked for median-scoring title counts and for
+  his and Omar's top-5 weeks; both need the weekly scores that only his laptop has.
+  Never seen with real data: seasons where replaying the real seeds doesn't match
+  the plaque get a warning mark, which will show where a year's playoff format
+  (team count, seeding rule, divisions) differs from the assumptions.
+- Selftest: 267 checks, all green. UI smoke harness in `scripts/ui_smoke/`.
 
 **Season state (as of Week 12, Nov 26–29)**
 
@@ -167,7 +174,7 @@ Don't duplicate them here.
   by the sandbox egress policy — rotowire, cbssports, fantasypros, espn,
   sleeper, nfl.com all refuse. Search result summaries work and are usually
   enough, but see "hard lessons" about them blending seasons.
-- A Chromium at `/opt/pw-browsers/chromium-1194/chrome-linux/chrome` for
+- A Chromium at `/opt/pw-browsers/chromium` for
   the UI smoke harness and `/opt/pw-browsers/chromium_headless_shell-1194/…`
   for Remotion renders (see `hype/BRIEF.md` → Render).
 
@@ -258,7 +265,7 @@ Don't duplicate them here.
   exist (see the record-book tests for the pattern).
 - `/api/players` hides already-drafted players — resolve test ids from the
   DB, not that endpoint.
-- The test-suite count in `CLAUDE.md` drifts; it's 250 as of this writing.
+- The test-suite count in `CLAUDE.md` drifts; it's 267 as of Dec 10, 2026.
 
 ## 7. Decisions log (every correction, preference and call)
 

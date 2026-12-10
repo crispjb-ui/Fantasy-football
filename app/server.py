@@ -853,7 +853,8 @@ def _rec_tag(r):
 
 
 def api_records(q, body):
-    rows = [r for r in db.matchups_all() if r["points"] is not None]
+    # head-to-head games only: a playoff-bye score has no opponent to hang a record on
+    rows = [r for r in db.matchups_all() if r["points"] is not None and r["opp_team_id"] is not None]
     by_pts = sorted(rows, key=lambda r: r["points"])
     wins = [r for r in rows if r["points"] > (r["opp_points"] or 0)]
     losses = [r for r in rows if r["points"] < (r["opp_points"] or 0)]
@@ -883,6 +884,18 @@ def api_records(q, body):
         "shootouts": [_rec_tag(r) for r in sorted(wins, key=lambda r: -(r["points"] + r["opp_points"]))[:5]],
         "owners": owner_rows,
     }
+
+
+def api_median_titles(q, body):
+    """What-if: every regular-season week the top half of the league also gets a win
+    (league-median scoring); playoffs are re-seeded and replayed on the real scores."""
+    managers = {}
+    for rows in league_history.STANDINGS.values():
+        for r in rows:
+            managers[r["key"]] = r["manager"]
+    return analytics.median_titles(
+        db.matchups_all(), db.meta_get("matchup_settings") or {},
+        league_history.CHAMPIONS, managers, db.get_config().get("playoff_teams", 4))
 
 
 def api_week_refresh(q, body):
@@ -1336,6 +1349,7 @@ ROUTES = {
     ("POST", "/api/espn/sync"): api_espn_sync,
     ("POST", "/api/espn/history"): api_espn_history,
     ("GET", "/api/records"): api_records,
+    ("GET", "/api/median_titles"): api_median_titles,
     ("GET", "/api/lineup"): api_lineup,
     ("GET", "/api/stream"): api_stream,
     ("POST", "/api/week/refresh"): api_week_refresh,

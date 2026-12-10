@@ -270,12 +270,15 @@ def _team_label(t):
 def apply_season_matchups(season, data):
     """Reconcile one season's ESPN payload (dict, or the one-element list the
     leagueHistory endpoint returns) into the matchups table. Pure: no network.
-    Skips unplayed weeks (both sides 0) and playoff byes (one side missing)."""
+    Skips unplayed weeks (both sides 0); a playoff bye is kept as an opponent-less
+    row when the team scored, and the season's playoff format goes to meta."""
     if isinstance(data, list):
         data = data[0] if data else {}
     members = {}
     for m in data.get("members") or []:
-        name = (m.get("displayName") or f"{m.get('firstName', '')} {m.get('lastName', '')}".strip())
+        full = f"{m.get('firstName') or ''} {m.get('lastName') or ''}".strip()
+        # a real name beats an ESPN username when the member record carries both
+        name = full if (m.get("firstName") and m.get("lastName")) else (m.get("displayName") or full)
         if m.get("id") and name:
             members[m["id"]] = name
     teams = {}
@@ -283,14 +286,27 @@ def apply_season_matchups(season, data):
         owners = t.get("owners") or []
         owner = next((members[o] for o in owners if o in members), None)
         teams[t["id"]] = {"name": _team_label(t), "owner": owner}
-    reg_weeks = ((data.get("settings") or {}).get("scheduleSettings") or {}).get("matchupPeriodCount")
+    sched_settings = (data.get("settings") or {}).get("scheduleSettings") or {}
+    reg_weeks = sched_settings.get("matchupPeriodCount")
 
-    rows = []
+    rows, byes = [], 0
     for m in data.get("schedule") or []:
         wk = m.get("matchupPeriodId")
         home, away = m.get("home") or {}, m.get("away") or {}
-        if not wk or "teamId" not in home or "teamId" not in away:
-            continue  # playoff bye / malformed
+        if not wk:
+            continue
+        if "teamId" not in home or "teamId" not in away:
+            # Playoff bye: no opponent, but the team still scored. The what-if bracket
+            # replay needs that score, so keep it as an opponent-less row.
+            solo = home if "teamId" in home else away
+            pts = float(solo.get("totalPoints") or 0) if "teamId" in solo else 0
+            if pts > 0:
+                t = teams.get(solo["teamId"], {})
+                rows.append({"week": wk, "team_id": solo["teamId"], "team": t.get("name"),
+                             "owner": t.get("owner"), "points": pts, "opp_team_id": None,
+                             "opp": None, "opp_owner": None, "opp_points": None, "playoff": True})
+                byes += 1
+            continue
         hp, ap = float(home.get("totalPoints") or 0), float(away.get("totalPoints") or 0)
         if hp == 0 and ap == 0:
             continue  # not played yet
@@ -303,6 +319,12 @@ def apply_season_matchups(season, data):
                          "opp_team_id": opp["teamId"], "opp": o.get("name"),
                          "opp_owner": o.get("owner"), "opp_points": op, "playoff": playoff})
     db.replace_season_matchups(season, rows)
-    return {"season": season, "team_weeks": len(rows),
+    fmt = {k: v for k, v in (("reg_weeks", reg_weeks),
+                             ("playoff_teams", sched_settings.get("playoffTeamCount"))) if v}
+    if fmt:  # the season's own playoff shape, for the median what-if
+        allfmt = db.meta_get("matchup_settings") or {}
+        allfmt[str(season)] = fmt
+        db.meta_set("matchup_settings", allfmt)
+    return {"season": season, "team_weeks": len(rows) - byes, "byes": byes,
             "weeks": max((r["week"] for r in rows), default=0),
             "owners_named": sum(1 for t in teams.values() if t["owner"])}

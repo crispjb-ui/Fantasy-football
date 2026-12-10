@@ -6,7 +6,7 @@ const BASE = "http://127.0.0.1:" + (process.env.PORT || "8197");
 const OUT = __dirname;
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));

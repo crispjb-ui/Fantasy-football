@@ -255,3 +255,176 @@ def trade_odds_delta(pool_by_id, cfg, current_week, give_ids, get_ids, sims=600)
         return None
     return {"before": before.get(my_id), "after": after.get(my_id),
             "delta": round(after.get(my_id, 0) - before.get(my_id, 0), 3)}
+
+
+# --- what-if: league-median scoring ------------------------------------------------
+# Every regular-season week each team plays its real opponent AND the league median:
+# score above the median = an extra win, below = an extra loss. Seeds come from the
+# combined record (points-for breaks ties), then the bracket is replayed with the
+# scores each team really put up in the playoff weeks.
+
+def _bracket_order(size):
+    order = [1, 2]
+    while len(order) < size:
+        n = len(order) * 2
+        order = [x for s in order for x in (s, n + 1 - s)]
+    return order
+
+
+def _play_bracket(seeds, weeks, score):
+    """seeds: team ids best-first; weeks: playoff weeks in order; score(week, team)
+    -> points or None. Returns (champion, runner_up, problem). Top seeds get the
+    byes when the field isn't a power of two; a tie goes to the better seed."""
+    if not seeds:
+        return None, None, "no teams"
+    size = 1
+    while size < len(seeds):
+        size *= 2
+    slots = [seeds[s - 1] if s <= len(seeds) else None for s in _bracket_order(size)]
+    rank = {t: i for i, t in enumerate(seeds)}
+    runner_up, rnd = None, 0
+    while len(slots) > 1:
+        if rnd >= len(weeks):
+            return None, None, "playoffs not finished"
+        nxt = []
+        for a, b in zip(slots[::2], slots[1::2]):
+            if a is None or b is None:
+                nxt.append(a if b is None else b)
+                continue
+            sa, sb = score(weeks[rnd], a), score(weeks[rnd], b)
+            if sa is None or sb is None:
+                return None, None, f"no week-{weeks[rnd]} score for a team in the bracket"
+            win = a if (sa > sb or (sa == sb and rank[a] < rank[b])) else b
+            nxt.append(win)
+            runner_up = b if win == a else a
+        slots, rnd = nxt, rnd + 1
+    return slots[0], runner_up, None
+
+
+def _season_table(reg_rows):
+    """Per team: head-to-head and vs-median W/L/T plus points-for."""
+    by_week, table = {}, {}
+    for r in reg_rows:
+        by_week.setdefault(r["week"], []).append(r)
+    for wk in sorted(by_week):
+        pts = sorted(r["points"] for r in by_week[wk])
+        n = len(pts)
+        med = pts[n // 2] if n % 2 else (pts[n // 2 - 1] + pts[n // 2]) / 2
+        for r in by_week[wk]:
+            t = table.setdefault(r["team_id"], {"team_id": r["team_id"], "pf": 0.0,
+                                                "h": [0, 0, 0], "m": [0, 0, 0]})
+            t["team"], t["owner"] = r["team"], r["owner"]
+            t["pf"] += r["points"]
+            if r["opp_points"] is not None:
+                t["h"][0 if r["points"] > r["opp_points"] else 1 if r["points"] < r["opp_points"] else 2] += 1
+            t["m"][0 if r["points"] > med else 1 if r["points"] < med else 2] += 1
+    return table
+
+
+def _pct(w, l, t):
+    g = w + l + t
+    return (w + 0.5 * t) / g if g else 0.0
+
+
+def _rec(w, l, t):
+    return f"{w}-{l}" + (f"-{t}" if t else "")
+
+
+def _manager_label(owner, managers):
+    """Fold an ESPN owner name onto the league-history manager (full name, last
+    name, or history key as a whole word); otherwise keep the ESPN name."""
+    words = set((owner or "").lower().replace(".", " ").split())
+    for key, full in managers.items():
+        fw = full.lower().split()
+        if (owner or "").lower() == full.lower() or (fw and fw[-1] in words) or key.lower() in words:
+            return full
+    return owner or "?"
+
+
+def median_titles(rows, settings, champions, managers, default_playoff_teams=4):
+    champ_by_year = {c["year"]: c for c in champions}
+    seasons = {}
+    for r in rows:
+        if r["points"] is not None:
+            seasons.setdefault(r["season"], []).append(r)
+    out, tally = [], {}
+
+    def bump(label, field, season):
+        t = tally.setdefault(label, {"manager": label, "actual": [], "median": [],
+                                     "playoffs_actual": 0, "playoffs_median": 0})
+        if isinstance(t[field], list):
+            t[field].append(season)
+        else:
+            t[field] += 1
+
+    for season in sorted(seasons):
+        fmt = settings.get(str(season)) or {}
+        srows = seasons[season]
+        reg = [r for r in srows if not r["playoff"]]
+        post = [r for r in srows if r["playoff"]]
+        table = _season_table(reg)
+        spots = min(int(fmt.get("playoff_teams") or default_playoff_teams), len(table))
+        weeks = sorted({r["week"] for r in post})
+        scores = {(r["week"], r["team_id"]): r["points"] for r in post}
+        score = lambda wk, tid: scores.get((wk, tid))  # noqa: E731
+        lab = lambda tid: _manager_label(table[tid]["owner"] or table[tid]["team"], managers)  # noqa: E731
+
+        actual_order = sorted(table.values(), key=lambda t: (-_pct(*t["h"]), -t["pf"]))
+        median_order = sorted(table.values(), key=lambda t: (
+            -_pct(*[a + b for a, b in zip(t["h"], t["m"])]), -t["pf"]))
+        a_seeds = [t["team_id"] for t in actual_order[:spots]]
+        m_seeds = [t["team_id"] for t in median_order[:spots]]
+        row = {"season": season, "teams": len(table), "playoff_teams": spots,
+               "format_from_espn": bool(fmt.get("playoff_teams")),
+               "reg_weeks": max((r["week"] for r in reg), default=0)}
+
+        def seed_rows(order, combined):
+            return [{"seed": i + 1, "team": t["team"], "manager": lab(t["team_id"]),
+                     "rec": _rec(*t["h"]), "median_rec": _rec(*t["m"]),
+                     "combined": _rec(*[a + b for a, b in zip(t["h"], t["m"])]) if combined else None,
+                     "pf": round(t["pf"], 1)} for i, t in enumerate(order[:spots])]
+
+        row["actual_seeds"], row["median_seeds"] = seed_rows(actual_order, False), seed_rows(median_order, True)
+        # every team, median order: "top_half" is the count of weeks scored above the league median
+        row["standings"] = [{"team": t["team"], "manager": lab(t["team_id"]), "rec": _rec(*t["h"]),
+                             "top_half": t["m"][0], "bottom_half": t["m"][1], "median_rec": _rec(*t["m"]),
+                             "combined": _rec(*[a + b for a, b in zip(t["h"], t["m"])]),
+                             "pf": round(t["pf"], 1),
+                             "actual_rank": actual_order.index(t) + 1} for t in median_order]
+        row["gets_in"] = [lab(t) for t in m_seeds if t not in a_seeds]
+        row["drops_out"] = [lab(t) for t in a_seeds if t not in m_seeds]
+
+        m_champ, m_ru, problem = _play_bracket(m_seeds, weeks, score) if spots else (None, None, "no teams")
+        a_champ, _, a_problem = _play_bracket(a_seeds, weeks, score) if spots else (None, None, "no teams")
+        hist = champ_by_year.get(season)
+        if problem or not weeks:
+            row.update({"resolved": False, "note": problem or "playoffs not finished"})
+            out.append(row)
+            continue
+        # Replaying the REAL seeds through the same bracket should reproduce the real
+        # champion. When it doesn't, that season's format (seeding rule, divisions,
+        # two-week rounds) differs from what this assumes — say so instead of guessing.
+        replay = lab(a_champ) if a_champ is not None and not a_problem else None
+        actual = hist["manager"] if hist else replay
+        verified = (replay == _manager_label(hist["manager"], managers)) if (hist and replay) else None
+        row.update({"resolved": True, "actual_champion": actual,
+                    "actual_team": hist["team"] if hist else (table[a_champ]["team"] if a_champ is not None else None),
+                    "replay_champion": replay, "verified": verified,
+                    "median_champion": lab(m_champ), "median_team": table[m_champ]["team"],
+                    "median_runner_up": lab(m_ru) if m_ru is not None else None})
+        row["changed"] = row["median_champion"] != _manager_label(actual or "", managers)
+        out.append(row)
+        if actual:
+            bump(_manager_label(actual, managers), "actual", season)
+        bump(row["median_champion"], "median", season)
+        for t in a_seeds:
+            bump(lab(t), "playoffs_actual", season)
+        for t in m_seeds:
+            bump(lab(t), "playoffs_median", season)
+
+    summary = sorted(tally.values(), key=lambda t: (-len(t["median"]), -len(t["actual"]), t["manager"]))
+    resolved = [r for r in out if r.get("resolved")]
+    return {"seasons": out, "summary": summary,
+            "resolved": len(resolved), "changed": sum(1 for r in resolved if r["changed"]),
+            "unverified": [r["season"] for r in resolved if r["verified"] is False],
+            "default_playoff_teams": default_playoff_teams}

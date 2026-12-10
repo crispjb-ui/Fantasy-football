@@ -19,6 +19,6 @@ NODE_PATH=/tmp/pw/node_modules PORT=8197 EXPECT_ROWS=1 node scripts/ui_smoke/smo
 
 Each script prints `PASS`/`FAIL` lines and exits non-zero on any failure.
 `CHROME` overrides the Chromium path (default: the sandbox's
-`/opt/pw-browsers/chromium-1194/chrome-linux/chrome`). Network calls to ESPN
+`/opt/pw-browsers/chromium`). Network calls to ESPN
 and Sleeper fail in the sandbox by design — the checks assert the UI reports
 that cleanly rather than throwing.
